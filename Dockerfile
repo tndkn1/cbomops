@@ -3,7 +3,7 @@
 #   docker build -t cbomops .
 
 # ベースイメージは digest で固定する (タグの中身が差し替えられても気づけるように)。更新は Dependabot が出す
-FROM rust:1.95-trixie@sha256:f49565f188ee00bc2a18dd418183f2c5f23ef7d6e691890517ed341a598f67c3 AS build
+FROM rust:1.99-trixie@sha256:8a4e90c7946b74626488b1446f712c0fe0ed1a596cbd3d871684bc9c5433ae07 AS build
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
