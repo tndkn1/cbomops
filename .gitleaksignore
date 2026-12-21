@@ -1,0 +1,12 @@
+71c27b8de5be96f2c3ba3e757bb740e67200f5d1:tests/fixtures/files/combined.pem:private-key:21
+71c27b8de5be96f2c3ba3e757bb740e67200f5d1:tests/fixtures/files/ec256.sec1.key:private-key:1
+71c27b8de5be96f2c3ba3e757bb740e67200f5d1:tests/fixtures/files/ed25519.key:private-key:1
+71c27b8de5be96f2c3ba3e757bb740e67200f5d1:tests/fixtures/files/enc.key:private-key:1
+71c27b8de5be96f2c3ba3e757bb740e67200f5d1:tests/fixtures/files/id_ecdsa:private-key:1
+71c27b8de5be96f2c3ba3e757bb740e67200f5d1:tests/fixtures/files/id_ed25519:private-key:1
+71c27b8de5be96f2c3ba3e757bb740e67200f5d1:tests/fixtures/files/id_rsa1024:private-key:1
+71c27b8de5be96f2c3ba3e757bb740e67200f5d1:tests/fixtures/files/id_rsa3072:private-key:1
+71c27b8de5be96f2c3ba3e757bb740e67200f5d1:tests/fixtures/files/mldsa65.key:private-key:1
+71c27b8de5be96f2c3ba3e757bb740e67200f5d1:tests/fixtures/files/mlkem768.key:private-key:1
+71c27b8de5be96f2c3ba3e757bb740e67200f5d1:tests/fixtures/files/rsa1024.pkcs8.key:private-key:1
+71c27b8de5be96f2c3ba3e757bb740e67200f5d1:tests/fixtures/files/rsa2048.pkcs1.key:private-key:1
