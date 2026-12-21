@@ -1,0 +1,48 @@
+[Unit]
+Description=cbomops: 暗号資産 (CBOM) の日次スキャンと通知
+Documentation=file:///opt/cbomops/README.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/cbomops run
+EnvironmentFile=-/etc/cbomops/secrets.env
+# 低負荷 (cbomops 自身も nice / ionice を下げるが、systemd 側でも制限する)
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=50%
+MemoryMax=1G
+TimeoutStartSec=3h
+# 読むだけでよいものは読み取り専用に
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/cbomops
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+# root で動くが、要る権限は他のユーザーのファイルとディレクトリを読むこと (CAP_DAC_READ_SEARCH) だけ。
+# 書くのは root 所有の /var/lib/cbomops だけなので CAP_DAC_OVERRIDE も要らない。
+# nice / ionice idle に下げるのにも権限は要らない
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+AmbientCapabilities=
+UMask=0077
+PrivateDevices=true
+ProtectKernelLogs=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+# TLS の調査 (inet) と、ログ・journal (unix) だけ
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

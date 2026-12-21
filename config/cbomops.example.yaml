@@ -1,0 +1,136 @@
+# cbomops の設定例。/etc/cbomops/config.yaml に置く (install.sh が無い場合だけコピーする)。
+# 省略した項目は既定値 (src/config.rs の Default) が使われる。未知のキーはエラーになる (綴りの誤りを防ぐ)。
+
+# host_label: web-01            # 通知に出す名前 (既定: hostname)
+# host_root: /                  # 調べるホストのルート。コンテナでホストの / を /host にマウントしたときは /host
+                                # (コンテナイメージでは環境変数 CBOMOPS_HOST_ROOT=/host で設定済み)。パスはホスト上のパスで書く
+data_dir: /var/lib/cbomops
+secrets_file: /etc/cbomops/secrets.env   # SLACK_WEBHOOK_URL=... (0600)
+
+tools:
+  # openssl: /usr/bin/openssl   # TLS の調査に使う (既定: PATH から探す)。PQC を調べるには 3.5 以上
+  openssl_conf: builtin         # s_client に渡す OPENSSL_CONF。builtin はシステムの暗号ポリシー (MinProtocol など) を外し、
+                                # RHEL 9 系で禁じられた SHA1 の署名も許して、相手が古いプロトコルに応じるかを確かめる。
+                                # system ならシステムの設定のまま、それ以外はそのファイルのパス
+  tls_timeout: 5s               # 1 回の接続の上限
+
+# ---------------------------------------------------------------- 実行時の負荷
+resources:
+  nice: 19                      # CPU 優先度 (0-19、大きいほど低い)。子プロセス (openssl) にも引き継ぐ
+  ionice_class: idle            # idle | best-effort | none
+
+run:
+  scan_budget: 1h               # 1 回の run でスキャンに使う時間。超えた単位は翌日に回す
+  stale_factor: 2               # 資産の一覧が every × 2 より古くなったら警告
+
+# ---------------------------------------------------------------- スキャン対象 (分割の単位)
+# type:
+#   files          ディレクトリ配下の証明書・秘密鍵・公開鍵・SSH 鍵 (authorized_keys / *.pub)・DH パラメータ・
+#                  キーストア (.p12 / .jks は在りかだけ)。path (1つ / リスト) か path_glob (1 ディレクトリ = 1 単位)
+#   tls            指定した host:port に openssl s_client で接続し、応じるプロトコル・弱い暗号スイート・
+#                  耐量子の鍵交換 (X25519MLKEM768 など)・証明書チェーンを調べる
+#   tls-listening  このホストで待ち受けている TCP ポート (/proc/net/tcp) を同じように調べる。TLS でないポートは無視。
+#                  ポートの組が変わったら周期前でも調べ直す
+#   libraries      OS パッケージ (dpkg / rpm) の暗号ライブラリ (openssl / openssh / gnutls / nss / libgcrypt ...) の版
+#   config         sshd / nginx / apache / crypto-policies / openssl.cnf の暗号に関わる設定 (kinds で絞れる)
+# 共通: every (周期)、max_runtime (1 単位の上限時間)、enabled
+# files: exclude (glob。* は / にも一致)、default_excludes、skip (path_glob の展開から外す)、max_file_size、max_files、follow_symlinks
+targets:
+  - id: system-files
+    type: files
+    path: [/etc, /usr/local/etc, /opt, /srv, /root]
+    every: 1d
+
+  - id: home
+    type: files
+    path_glob: "/home/*"
+    every: 7d
+    # .cache / node_modules / .rustup / .cargo/registry / site-packages / .vscode などは常に外す
+    # (src/config.rs の DEFAULT_EXCLUDES。default_excludes: false で外さない)。exclude はそれに足される
+    # exclude: ["*/big-data", "*/backup"]
+
+  - id: listening
+    type: tls-listening
+    every: 1d
+    skip_ports: [22, 53, 111, 631, 5353]   # TLS でないと分かっているもの
+    # ports: [443, 8443, 9200]             # 書くとこのポートだけ
+
+  # - id: web
+  #   type: tls
+  #   endpoints: ["www.example.com:443", "10.0.0.5:8443"]
+  #   every: 1d
+
+  - id: libs
+    type: libraries
+    every: 1d
+
+  - id: config
+    type: config
+    every: 1d
+    # kinds: [sshd, nginx]
+
+# ---------------------------------------------------------------- 判定の基準
+rules:
+  cert_expiry:                  # 残り日数で重大度を決める (期限切れは CRITICAL)
+    high_days: 7
+    medium_days: 30
+    low_days: 60
+  min_rsa_bits: 2048            # RSA / DSA / DH の最小の長さ
+  min_ec_bits: 256
+  key_world_readable: true      # 誰でも読める秘密鍵
+  tls_verify: true              # 検証できない証明書 (自己署名・名前の不一致・中間証明書の不足)
+  disable: []                   # 使わない規則 (glob)。例: [TLS-NO-TLS13, PQC-VULNERABLE-KEY]
+
+# ---------------------------------------------------------------- ノイズ判定
+noise:
+  trust_store: true             # OS や言語のトラストストア (配布される CA 証明書) は対象外
+  # trust_store_paths: [...]    # 既定は src/config.rs (/etc/ssl/certs/*、/etc/pki/ca-trust/*、certifi など)
+  bundles: true                 # 1 ファイルに証明書が bundle_min 枚以上あれば CA バンドルとみなす
+  bundle_min: 5
+  # sample_paths: [...]         # ドキュメント・テストデータ (/usr/share/doc/*、*/tests/* など)
+  paths: []                     # 例: ["/opt/legacy/*"]
+
+# ---------------------------------------------------------------- 通知
+notify:
+  suppress_file: /etc/cbomops/accepted.tsv   # 期限付きの受容リスト
+  policy:
+    min_severity: MEDIUM        # CRITICAL / HIGH / MEDIUM / LOW / INFO
+    categories: [expiry, weak]  # 個別に通知する分類 (pqc を足すと PQC の検出も個別に通知)
+    repeat: until_fixed         # until_fixed: 直るまで通知し続ける / once: 新規の時だけ
+    remind_every: 1d            # until_fixed の再通知間隔 (7d にすると週1で催促)
+    report_resolved: true       # 通知済みのものが解消したら報告
+    quiet_when_empty: true      # 何もない日は送らない
+    notify_warnings: true
+    max_items: 30
+    group_by_asset: true        # 同じ資産の検出を 1 行にまとめる
+    report_timings: true        # 単位ごとのスキャンの開始・終了時刻と所要時間
+    report_skipped: true        # 調査対象外にしたもの (無効・skip・パスなし・時間切れ)
+  pqc:
+    mode: summary               # summary: 移行の準備度の要約を every ごとに載せる / list: 個別に通知 / off
+    every: 7d
+    max_items: 10               # 要約に載せる優先度の高いもの (MEDIUM 以上: 耐量子でない TLS / SSH の鍵交換など)
+  news:                         # 暗号に関するニュースを通知に添える (ニュースだけの日も送る)
+    enabled: true
+    feeds:                      # 海外の枠の RSS / Atom (https のみ)
+      - https://blog.cloudflare.com/tag/cryptography/rss/
+      - https://openssl-library.org/post/index.xml
+      - https://letsencrypt.org/feed.xml
+    feeds_ja:                   # 日本の枠の RSS / Atom (https のみ)。海外とは別に選ぶ
+      - https://www.digital.go.jp/rss/news.xml
+      - https://www.ipa.go.jp/security/alert-rss.rdf
+      - https://www.jpcert.or.jp/rss/jpcert-all.rdf
+    max_items: 3                # 海外の件数 (優先度の高い順)
+    max_items_ja: 3             # 日本の件数 (優先度の高い順)
+    within: 24h                 # 公開からこの期間以内の未通知の記事だけ (なければその枠は載せない)。30d まで
+    translate: true             # Claude API で暗号の運用への影響を採点 (0 点は載せない) し、海外の記事を日本語に
+                                # (secrets.env の ANTHROPIC_API_KEY)。失敗したら新しい順・原文
+    timeout: 20                 # フィード 1 件の取得の上限 (秒)
+  slack:
+    enabled: true
+    webhook_env: SLACK_WEBHOOK_URL
+    mention: "<!here>"
+    mention_on: [expired, critical]   # expired / critical / new / any
+
+retention:
+  results_days: 14              # 日ごとの結果 (results/<日付>/) を残す日数
+  logs_days: 14                 # 実行ログ (logs/run-<日付>.log)

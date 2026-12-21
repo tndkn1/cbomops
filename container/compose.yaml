@@ -1,0 +1,25 @@
+# docker compose -f container/compose.yaml up -d
+services:
+  cbomops:
+    image: ghcr.io/OWNER/cbomops:latest   # 自分でビルドするなら build: {context: .., dockerfile: Dockerfile}
+    restart: unless-stopped
+    network_mode: host          # ホストの待ち受けポート (tls-listening) を調べるため
+    read_only: true
+    # 要るのは他のユーザーのファイルを読む権限だけ (ホストの /home/*/.ssh など)
+    cap_drop: [ALL]
+    cap_add: [DAC_READ_SEARCH]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - /:/host:ro
+      - cbomops-data:/var/lib/cbomops
+      # - ./accepted.tsv:/etc/cbomops/accepted.tsv:ro
+      # - ./config.yaml:/etc/cbomops/config.yaml:ro
+    environment:
+      TZ: Asia/Tokyo
+      CBOMOPS_RUN_AT: "04:45"
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:?SLACK_WEBHOOK_URL を設定する}
+      # ニュースの見出しを日本語にする (なければ原文で載せる)
+      ANTHROPIC_API_KEY:          # ホストで設定しているときだけ渡す
+    tmpfs: [/tmp]
+volumes:
+  cbomops-data:

@@ -1,0 +1,8 @@
+# 受容リスト (/etc/cbomops/accepted.tsv)。空白区切り:
+#   規則(glob)  単位(glob)  資産(glob。場所・名前・id のどれかに一致)  期限(YYYY-MM-DD か -)  理由
+# 期限を過ぎると通常の通知対象に戻り、警告にも出る。
+#
+# 内部 CA の証明書なので検証できなくてよい
+# TLS-CERT-UNVERIFIED  listening  tls://127.0.0.1:9200  -           wazuh-indexer は内部 CA
+# 2027 年 3 月の更改で置き換える
+# KEY-WEAK             system-files  /opt/legacy/*.key  2027-03-31  更改案件で対応

@@ -1,0 +1,3 @@
+# 既知の試験鍵だけを .gitleaksignore でコミット・ファイル・規則・行ごとに除外する。
+[extend]
+useDefault = true

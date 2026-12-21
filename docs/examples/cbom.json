@@ -1,0 +1,86 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-21T13:52:39+00:00",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "cbomops",
+          "version": "0.1.0"
+        }
+      ]
+    },
+    "component": {
+      "type": "device",
+      "bom-ref": "host",
+      "name": "demo.example"
+    }
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "demo//example/expired.crt#bce511a9e31f0b30",
+      "name": "expired.example",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "certificateFormat": "X.509",
+          "subjectName": "CN=expired.example",
+          "issuerName": "CN=expired.example",
+          "notValidBefore": "2020-01-01T00:00:00+00:00",
+          "notValidAfter": "2021-01-01T00:00:00+00:00",
+          "signatureAlgorithmRef": "crypto/algorithm/Ed25519",
+          "subjectPublicKeyRef": "crypto/algorithm/Ed25519-256"
+        }
+      },
+      "properties": [
+        {
+          "name": "cbomops:unit",
+          "value": "demo"
+        },
+        {
+          "name": "cbomops:location",
+          "value": "/example/expired.crt"
+        },
+        {
+          "name": "cbomops:sha256",
+          "value": "bce511a9e31f0b30ecfdc94dbb8df18dfd94a156ea4cff1cb9ef4ba47ea3fe3e"
+        },
+        {
+          "name": "cbomops:ca",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/Ed25519",
+      "name": "Ed25519",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "executionEnvironment": "software-plain-ram",
+          "nistQuantumSecurityLevel": 0
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/Ed25519-256",
+      "name": "Ed25519-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "executionEnvironment": "software-plain-ram",
+          "parameterSetIdentifier": "256",
+          "nistQuantumSecurityLevel": 0
+        }
+      }
+    }
+  ]
+}

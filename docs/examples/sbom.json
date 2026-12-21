@@ -1,0 +1,122 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "cbomops",
+      "version": "0.1.0"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "anthropic",
+      "version": "0.3.0",
+      "purl": "pkg:cargo/anthropic@0.3.0"
+    },
+    {
+      "type": "library",
+      "name": "anyhow",
+      "version": "1.0.105",
+      "purl": "pkg:cargo/anyhow@1.0.105"
+    },
+    {
+      "type": "library",
+      "name": "chrono",
+      "version": "0.4.46",
+      "purl": "pkg:cargo/chrono@0.4.46"
+    },
+    {
+      "type": "library",
+      "name": "clap",
+      "version": "4.6.10",
+      "purl": "pkg:cargo/clap@4.6.10"
+    },
+    {
+      "type": "library",
+      "name": "glob",
+      "version": "0.3.4",
+      "purl": "pkg:cargo/glob@0.3.4"
+    },
+    {
+      "type": "library",
+      "name": "libc",
+      "version": "0.2.191",
+      "purl": "pkg:cargo/libc@0.2.191"
+    },
+    {
+      "type": "library",
+      "name": "log",
+      "version": "0.4.35",
+      "purl": "pkg:cargo/log@0.4.35"
+    },
+    {
+      "type": "library",
+      "name": "regex",
+      "version": "1.13.2",
+      "purl": "pkg:cargo/regex@1.13.2"
+    },
+    {
+      "type": "library",
+      "name": "roxmltree",
+      "version": "0.21.3",
+      "purl": "pkg:cargo/roxmltree@0.21.3"
+    },
+    {
+      "type": "library",
+      "name": "rusqlite",
+      "version": "0.44.0",
+      "purl": "pkg:cargo/rusqlite@0.44.0"
+    },
+    {
+      "type": "library",
+      "name": "serde",
+      "version": "1.0.230",
+      "purl": "pkg:cargo/serde@1.0.230"
+    },
+    {
+      "type": "library",
+      "name": "serde_json",
+      "version": "1.0.157",
+      "purl": "pkg:cargo/serde_json@1.0.157"
+    },
+    {
+      "type": "library",
+      "name": "serde_yaml",
+      "version": "0.9.34+deprecated",
+      "purl": "pkg:cargo/serde_yaml@0.9.34+deprecated"
+    },
+    {
+      "type": "library",
+      "name": "sha2",
+      "version": "0.11.3",
+      "purl": "pkg:cargo/sha2@0.11.3"
+    },
+    {
+      "type": "library",
+      "name": "tempfile",
+      "version": "3.27.0",
+      "purl": "pkg:cargo/tempfile@3.27.0"
+    },
+    {
+      "type": "library",
+      "name": "tokio",
+      "version": "1.54.2",
+      "purl": "pkg:cargo/tokio@1.54.2"
+    },
+    {
+      "type": "library",
+      "name": "ureq",
+      "version": "3.6.0",
+      "purl": "pkg:cargo/ureq@3.6.0"
+    },
+    {
+      "type": "library",
+      "name": "x509-parser",
+      "version": "0.18.1",
+      "purl": "pkg:cargo/x509-parser@0.18.1"
+    }
+  ]
+}

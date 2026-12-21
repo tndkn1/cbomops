@@ -1,0 +1,14 @@
+# コンテナ用の設定 (イメージの /etc/cbomops/config.yaml)。
+# ホストの / を /host にマウントし、CBOMOPS_HOST_ROOT=/host で読む。パスはホスト上のパスで書く。
+# 差し替えるときは -v ./config.yaml:/etc/cbomops/config.yaml:ro
+data_dir: /var/lib/cbomops
+secrets_file: ""                 # Webhook は環境変数 SLACK_WEBHOOK_URL で渡す
+notify:
+  suppress_file: /etc/cbomops/accepted.tsv
+targets:
+  - {id: system-files, type: files, path: [/etc, /usr/local/etc, /opt, /srv, /root], every: 1d}
+  - {id: home, type: files, path_glob: "/home/*", every: 7d}
+  # ホストの待ち受けポートを調べるには --network host が必要
+  - {id: listening, type: tls-listening, every: 1d}
+  - {id: libs, type: libraries, every: 1d}
+  - {id: config, type: config, every: 1d}

@@ -1,0 +1,12 @@
+**
+!Cargo.toml
+!Cargo.lock
+!src/
+!src/**
+!container/
+container/*
+!container/config.yaml
+!container/entrypoint.sh
+!config/
+config/*
+!config/accepted.example.tsv

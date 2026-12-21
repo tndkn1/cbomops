@@ -1,0 +1,10 @@
+# 開発用: 一般ユーザーで動かせるように data_dir を書き換えた設定
+#   cargo run -- -c config/local-dev.yaml run --dry-run
+data_dir: ./dev-data
+secrets_file: ""
+notify: {suppress_file: ""}
+targets:
+  - {id: fixtures, type: files, path: ./tests/fixtures}
+  - {id: listening, type: tls-listening}
+  - {id: libs, type: libraries}
+  - {id: config, type: config}

@@ -1,0 +1,13 @@
+/target
+/dev-data
+*.log
+
+# ローカルの秘密、運用設定、スキャン結果
+.env
+.env.*
+secrets.env
+/config.yaml
+/config/config.yaml
+accepted.tsv
+state.db*
+*.cdx.json

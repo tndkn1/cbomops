@@ -1,0 +1,10 @@
+[Unit]
+Description=cbomops を毎日実行する
+
+[Timer]
+OnCalendar=*-*-* 04:45
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

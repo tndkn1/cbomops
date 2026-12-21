@@ -1,0 +1,3 @@
+# 既存のコードの書き方 (1 行 120 桁まで、短い式は 1 行に) に合わせる
+max_width = 120
+use_small_heuristics = "Max"

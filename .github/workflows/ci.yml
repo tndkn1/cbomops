@@ -1,0 +1,116 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - name: smoke (このランナーの実物)
+        run: |
+          cargo build --release --locked
+          cat > /tmp/smoke.yaml <<'YAML'
+          data_dir: /tmp/cbomops-data
+          secrets_file: ""
+          notify: {suppress_file: "", news: {enabled: false}}
+          targets:
+            - {id: etc, type: files, path: /etc}
+            - {id: libs, type: libraries}
+            - {id: config, type: config}
+            - {id: web, type: tls, endpoints: ["github.com:443"]}
+          YAML
+          # 本番と同じく root で動かす。一般ユーザーでは /etc/shadow などを読めず、不完全なスキャン (終了コード 3) になる。
+          # 終了コード 0 でなければこの手順は落ちるので、全ての単位を最後までスキャンできることも確かめている
+          sudo target/release/cbomops -c /tmp/smoke.yaml run --dry-run --pqc > /tmp/payload.json
+          python3 -c 'import json; d=json.load(open("/tmp/payload.json")); assert d["text"]'
+          sudo target/release/cbomops -c /tmp/smoke.yaml status > /tmp/status.txt
+          sudo target/release/cbomops -c /tmp/smoke.yaml cbom -o /tmp/host.cdx.json
+          sudo python3 -c 'import json; d=json.load(open("/tmp/host.cdx.json")); print(d["specVersion"], len(d["components"]))'
+
+  # 依存の既知の脆弱性 (RustSec)。cargo-audit は版を固定し、ロックファイルどおりにビルドする
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - run: cargo install cargo-audit --version 0.23.0 --locked
+      - run: cargo audit
+
+  # コミットの履歴に秘密 (トークン・鍵・Webhook の URL) が入っていないか。
+  # 既知の試験鍵だけを .gitleaksignore で除外する
+  secrets:
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      # GitHub のリリースに載っている sha256 (gitleaks_8.30.1_linux_x64.tar.gz)
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: gitleaks
+        run: |
+          f=gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz
+          curl -fsSLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$f"
+          echo "${GITLEAKS_SHA256}  $f" | sha256sum -c -
+          tar -xzf "$f" gitleaks
+          ./gitleaks git --redact --no-banner -v .
+          sh scripts/test-gitleaks.sh
+
+  # RHEL 系 (rpm) でもパッケージの読み取りと設定の読み込みが動くか
+  rhel:
+    runs-on: ubuntu-latest
+    container:
+      image: rockylinux/rockylinux:9@sha256:bb5755f96bec05ff26165e779ec843d7167544be9e50770508f307019a6d05c4
+      # このイメージは PATH を Env に持たない。GITHUB_PATH に足されると
+      # PATH が足した先 (~/.cargo/bin) だけになり bash が見つからなくなるので明示する
+      env:
+        PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    steps:
+      - run: dnf -y -q install gcc openssl git >/dev/null
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - run: cargo test --locked
+      - run: |
+          cargo run --release --locked -- -c config/local-dev.yaml run --dry-run --no-scan || true
+          cargo run --release --locked -- -c config/local-dev.yaml probe libraries
+
+  image:
+    env:
+      DOCKER_BUILD_RECORD_UPLOAD: "false"
+      DOCKER_BUILD_SUMMARY: "false"
+    needs: [test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - name: build (push はしない)
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          push: false
+          tags: cbomops:ci

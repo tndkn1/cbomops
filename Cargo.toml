@@ -1,0 +1,35 @@
+[package]
+name = "cbomops"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "ホストの暗号資産 (CBOM) を集め、期限切れ・弱い暗号・PQC 移行の対象を毎日 Slack に通知する"
+rust-version = "1.94.1"
+
+[dependencies]
+anthropic = { version = "0.3.0", default-features = false, features = ["rustls", "log"] }
+anyhow = "1.0.105"
+chrono = "0.4.46"
+clap = { version = "4.6.10", features = ["derive"] }
+glob = "0.3.4"
+libc = "0.2.191"
+log = "0.4.35"
+regex = "1.13.2"
+roxmltree = "0.21.3"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+serde_yaml = "0.9.34"
+sha2 = "0.11.3"
+tokio = { version = "1.54.2", features = ["rt"] }
+ureq = "3.6.0"
+x509-parser = "0.18.1"
+
+[dev-dependencies]
+anthropic = { version = "0.3.0", default-features = false, features = ["rustls", "log", "test-util"] }
+tempfile = "3.27.0"
+
+[profile.release]
+lto = true
+strip = true
+codegen-units = 1
