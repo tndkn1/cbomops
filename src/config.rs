@@ -456,7 +456,7 @@ pub fn default_targets() -> Vec<Target> {
             path: OneOrMany::Many(["/etc", "/usr/local/etc", "/opt", "/srv", "/root"].map(String::from).to_vec()),
             ..t("system-files", "files")
         },
-        Target { path_glob: OneOrMany::One("/home/*".into()), every: "7d".into(), ..t("home", "files") },
+        Target { path_glob: OneOrMany::One("/home/*".into()), ..t("home", "files") },
         t("listening", "tls-listening"),
         t("libs", "libraries"),
         t("config", "config"),
@@ -626,6 +626,14 @@ mod tests {
         assert_eq!(c.notify.policy.remind_every, "1d");
         assert_eq!(c.targets.len(), 1);
         assert_eq!(c.targets[0].every, "1d");
+    }
+
+    #[test]
+    fn default_targets_scan_daily() {
+        // 周期の長い単位があると、消したファイルの検出が次のスキャンまで解消されずに催促され続ける
+        for t in default_targets() {
+            assert_eq!(t.every, "1d", "{}", t.id);
+        }
     }
 
     #[test]

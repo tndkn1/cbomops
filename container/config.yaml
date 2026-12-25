@@ -7,7 +7,7 @@ notify:
   suppress_file: /etc/cbomops/accepted.tsv
 targets:
   - {id: system-files, type: files, path: [/etc, /usr/local/etc, /opt, /srv, /root], every: 1d}
-  - {id: home, type: files, path_glob: "/home/*", every: 7d}
+  - {id: home, type: files, path_glob: "/home/*", every: 1d}
   # ホストの待ち受けポートを調べるには --network host が必要
   - {id: listening, type: tls-listening, every: 1d}
   - {id: libs, type: libraries, every: 1d}
