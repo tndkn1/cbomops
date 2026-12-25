@@ -44,7 +44,7 @@ targets:
   - id: home
     type: files
     path_glob: "/home/*"
-    every: 7d
+    every: 1d
     # .cache / node_modules / .rustup / .cargo/registry / site-packages / .vscode などは常に外す
     # (src/config.rs の DEFAULT_EXCLUDES。default_excludes: false で外さない)。exclude はそれに足される
     # exclude: ["*/big-data", "*/backup"]
