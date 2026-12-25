@@ -11,3 +11,5 @@ secrets.env
 accepted.tsv
 state.db*
 *.cdx.json
+*.sbom.json
+*.cbom.json

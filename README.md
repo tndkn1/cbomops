@@ -18,6 +18,9 @@
 
 [CBOM の例](docs/examples/cbom.json) は試験証明書 1 枚を使い、パスを置き換えたもの。
 [SBOM の例](docs/examples/sbom.json) は Cargo.lock の直接依存だけを示し、推移的な依存は含まない。
+推移的な依存まで含む SBOM、cbomops 自身が使う暗号の CBOM、コンテナイメージの SBOM は CI がビルドごとに作り、
+実行結果の成果物 (`cbomops-sbom-cbom`、`cbomops-image-sbom`) に残す。手元では
+`cargo install cargo-cyclonedx --version 0.5.10 --locked` のあと `sh scripts/sbom.sh 出力先` で作れる。
 
 ## 概要
 
