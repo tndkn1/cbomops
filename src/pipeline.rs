@@ -24,7 +24,18 @@ pub struct RunOpts {
     pub pqc: bool,
 }
 
-pub struct Lock(#[allow(dead_code)] std::fs::File);
+pub struct Lock(std::fs::File);
+
+impl Drop for Lock {
+    /// 閉じるだけでは、起動の途中の子プロセスが引き継いだ fd が残っている間、ロックも残る。明示して外す
+    fn drop(&mut self) {
+        use std::os::unix::io::AsRawFd;
+        // SAFETY: 開いているファイルの fd
+        if unsafe { libc::flock(self.0.as_raw_fd(), libc::LOCK_UN) } != 0 {
+            log::warn!("ロックを外せない: {}", std::io::Error::last_os_error());
+        }
+    }
+}
 
 pub fn lock(cfg: &Config) -> Result<Lock> {
     use std::os::unix::io::AsRawFd;
@@ -492,4 +503,22 @@ fn run_inner(cfg: &Config, st: &Store, o: &RunOpts) -> Result<(i32, serde_json::
         }
     }
     Ok((code, summary))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 並行して外部のコマンドを起動すると、fork から exec までの間、子がロックの fd を持つ。
+    /// その間に手放しても、すぐ取り直せること (同じ open file description を複製して再現する)
+    #[test]
+    fn lock_is_released_even_if_fd_was_inherited() {
+        let d = tempfile::tempdir().unwrap();
+        let cfg = Config { data_dir: d.path().to_string_lossy().into(), ..Default::default() };
+        let held = lock(&cfg).unwrap();
+        let _inherited = held.0.try_clone().unwrap();
+        assert!(lock(&cfg).is_err(), "持っている間は取れない");
+        drop(held);
+        assert!(lock(&cfg).is_ok(), "手放したのに取れない");
+    }
 }
