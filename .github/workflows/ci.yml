@@ -158,7 +158,7 @@ jobs:
       env:
         PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     steps:
-      - run: dnf -y -q install gcc openssl git jq >/dev/null
+      - run: dnf -y -q install gcc openssl git jq findutils >/dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

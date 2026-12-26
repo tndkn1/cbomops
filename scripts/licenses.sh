@@ -29,9 +29,12 @@ tab=$(printf '\t')
 while IFS="$tab" read -r name version license dir; do
   printf '\n================================================================\n%s %s (%s)\n' "$name" "$version" "$license"
   # aws-lc-sys は中に持つ AWS-LC の文も要る
-  find "$dir" "$dir/aws-lc" -maxdepth 1 -type f \
+  set -- "$dir"
+  if [ "$name" = aws-lc-sys ]; then set -- "$dir" "$dir/aws-lc"; fi
+  find "$@" -maxdepth 1 -type f \
     \( -iname 'license*' -o -iname 'licence*' -o -iname 'copying*' -o -iname 'notice*' -o -iname 'unlicense*' \) \
-    2>/dev/null | sort > "$tmp/files.txt" || true
+    > "$tmp/found.txt"
+  sort "$tmp/found.txt" > "$tmp/files.txt"
   if [ ! -s "$tmp/files.txt" ]; then
     # 文を同梱していないクレートは、Apache-2.0 を選べるときだけ LICENSE で足りる
     case "$license" in
