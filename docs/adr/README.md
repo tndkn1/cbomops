@@ -44,3 +44,4 @@ cbomops で下した設計上の判断を、1 件 1 ファイルで残す。コ�
 | [0012](0012-public-data.md) | 公開するソースと運用データを分ける | 採用 |
 | [0013](0013-public-release.md) | 公開版を独立した履歴で配布する | 採用 |
 | [0014](0014-home-scan-daily-by-default.md) | ホームのスキャンも既定で毎日にする | 採用 |
+| [0015](0015-sbom-and-self-cbom-in-ci.md) | CI で SBOM と cbomops 自身の CBOM を作る | 採用 |

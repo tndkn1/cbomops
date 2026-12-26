@@ -55,6 +55,23 @@ jobs:
       - run: cargo install cargo-audit --version 0.23.0 --locked
       - run: cargo audit
 
+  # cbomops 自身の SBOM (依存) と CBOM (使う暗号)。ビルドごとに作り、成果物として残す
+  sbom:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo install cargo-cyclonedx --version 0.5.10 --locked
+      - run: sh scripts/sbom.sh sbom
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cbomops-sbom-cbom
+          path: sbom/*.json
+          if-no-files-found: error
+
   # コミットの履歴に秘密 (トークン・鍵・Webhook の URL) が入っていないか。
   # 既知の試験鍵だけを .gitleaksignore で除外する
   secrets:
@@ -101,6 +118,9 @@ jobs:
     env:
       DOCKER_BUILD_RECORD_UPLOAD: "false"
       DOCKER_BUILD_SUMMARY: "false"
+      SYFT_VERSION: 1.58.0
+      # GitHub のリリースに載っている sha256 (syft_1.58.0_linux_amd64.tar.gz)
+      SYFT_SHA256: 8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8
     needs: [test]
     runs-on: ubuntu-latest
     steps:
@@ -113,4 +133,18 @@ jobs:
         with:
           context: .
           push: false
+          load: true
           tags: cbomops:ci
+      - name: イメージの SBOM (OS のパッケージ。Rust の依存は sbom ジョブ)
+        run: |
+          f=syft_${SYFT_VERSION}_linux_amd64.tar.gz
+          curl -fsSLO --max-time 120 "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/$f"
+          echo "${SYFT_SHA256}  $f" | sha256sum -c -
+          tar -xzf "$f" syft
+          SYFT_CHECK_FOR_APP_UPDATE=false ./syft scan docker:cbomops:ci -q -o cyclonedx-json@1.6=image.sbom.json
+          jq -e '.specVersion == "1.6" and any(.components[]; .name == "openssl")' image.sbom.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cbomops-image-sbom
+          path: image.sbom.json
+          if-no-files-found: error
