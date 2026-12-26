@@ -77,7 +77,7 @@ Ubuntu / Debian と RHEL 系 (RHEL 8/9/10、Rocky、Alma) のどちらでも動�
 - ニュースを載せるなら外向きの https (取得元のフィードと、採点・翻訳に使う `api.anthropic.com`)。
   採点・翻訳には Claude API の認証情報 (`secrets.env` の `ANTHROPIC_API_KEY`) が要る。どちらもなければ `notify.news.enabled: false`
 - ホスト全体を見るには root
-- ビルドには Rust 1.94.1 以上 (`cargo`)。ビルド済みのバイナリを配るなら実行先には不要
+- ビルドには Rust 1.94.1 以上 (`cargo`)。[ビルド済みのバイナリ](#ビルド済みのバイナリを使う)を使うなら不要
 
 ## インストール
 
@@ -101,6 +101,21 @@ sudo systemctl enable --now cbomops.timer   # 毎日 04:45
 | `/etc/cbomops/secrets.env` | Slack の Webhook URL と Claude API の鍵 (0600) |
 | `/etc/cbomops/accepted.tsv` | 期限付きの受容リスト ([例](config/accepted.example.tsv)) |
 | `/var/lib/cbomops/` | 資産の一覧 (`assets/`)、CBOM (`cbom/`)、日ごとの結果 (`results/`)、状態 DB (`state.db`)、ログ |
+
+### ビルド済みのバイナリを使う
+
+[リリース](https://github.com/tndkn1/cbomops/releases)に、x86_64 の Linux (glibc 2.28 以上。RHEL 8 以降など) 向けの書庫と、
+SBOM・CBOM・チェックサムを置く。GitHub Actions で作ったものかを `gh` で確かめてから入れる。
+
+```sh
+v=v0.1.0   # 使う版
+gh release download "$v" --repo tndkn1/cbomops
+sha256sum -c SHA256SUMS
+gh attestation verify "cbomops-$v-x86_64-linux.tar.gz" --repo tndkn1/cbomops
+tar -xzf "cbomops-$v-x86_64-linux.tar.gz"
+cd "cbomops-$v-x86_64-linux"
+sudo ./install.sh ./cbomops           # 更新も同じ (設定は残る)。この後の手順は上と同じ
+```
 
 ### コンテナで動かす
 

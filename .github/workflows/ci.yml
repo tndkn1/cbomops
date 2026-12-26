@@ -148,3 +148,78 @@ jobs:
           name: cbomops-image-sbom
           path: image.sbom.json
           if-no-files-found: error
+
+  # 配布する書庫。タグのときだけ壊れていると気づくのでは遅いので、毎回作って動かす。
+  # 対応する中で最も古い glibc (RHEL 8 の 2.28) に合わせるため、Rocky Linux 8 でビルドする
+  dist:
+    runs-on: ubuntu-latest
+    container:
+      image: rockylinux/rockylinux:8@sha256:e8a49c5403b687db05d4d67333fa45808fbe74f36e683cec7abb1f7d0f2338c6
+      env:
+        PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    steps:
+      - run: dnf -y -q install gcc openssl git jq >/dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - run: sh scripts/dist.sh dist
+      - name: 書庫から取り出して動かす
+        run: |
+          mkdir /tmp/dist
+          tar -xzf dist/cbomops-v*-x86_64-linux.tar.gz -C /tmp/dist
+          cd /tmp/dist/cbomops-v*-x86_64-linux
+          ./cbomops --version
+          ./cbomops -c config/cbomops.example.yaml targets
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cbomops-dist
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  # v* のタグで、他のジョブがすべて通ったときだけ、リリースの下書きを作る。公開は人が中身を見てから行う
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [test, audit, sbom, secrets, rhel, image, dist]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # リリースの下書き
+      id-token: write # 来歴の署名
+      attestations: write # 来歴の登録
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cbomops-dist
+          path: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cbomops-sbom-cbom
+          path: release
+      - name: タグと中身が合うか確かめ、チェックサムを作る
+        run: |
+          case $(gh api "repos/$GH_REPO/compare/main...$GITHUB_SHA" --jq .status) in
+            identical | behind) ;;
+            *) echo "タグ $TAG のコミットが main にない" >&2; exit 1 ;;
+          esac
+          cd release
+          f=cbomops-$TAG-x86_64-linux.tar.gz
+          test -f "$f" || { echo "タグ $TAG と Cargo.toml の version が合わない:" *.tar.gz >&2; exit 1; }
+          mv cbomops.sbom.json "cbomops-$TAG.sbom.json"
+          mv cbomops.cbom.json "cbomops-$TAG.cbom.json"
+          sha256sum "$f" "cbomops-$TAG.sbom.json" "cbomops-$TAG.cbom.json" > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release/*
+      - name: リリースの下書き
+        run: |
+          # 途中で止まっても再実行で直る。公開済みのものには触らない
+          case $(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || echo none) in
+            none) gh release create "$TAG" --draft --verify-tag --generate-notes --title "cbomops $TAG" release/* ;;
+            true) gh release upload "$TAG" --clobber release/* ;;
+            *) echo "$TAG は公開済み。上書きしない" >&2; exit 1 ;;
+          esac
