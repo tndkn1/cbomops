@@ -92,8 +92,9 @@ fn crypto_crates(tree: &str) -> Result<BTreeMap<String, BTreeSet<String>>> {
     Ok(found)
 }
 
+/// 方式の部品と、方式が中で使う別の方式 (HKDF → HMAC → ハッシュ、署名 → ハッシュ)
 #[derive(Default)]
-struct Algos(BTreeMap<String, Value>);
+struct Algos(BTreeMap<String, Value>, BTreeMap<String, String>);
 
 impl Algos {
     fn add(&mut self, name: &str, primitive: &str, extra: Value) -> String {
@@ -109,8 +110,20 @@ impl Algos {
         r
     }
 
-    /// 暗号スイートの名前 → 共通鍵暗号とハッシュ。知らない形なら失敗する
-    fn suite(&mut self, suite: &str) -> Result<Vec<String>> {
+    fn hash(&mut self, bits: &str) -> String {
+        self.add(&format!("SHA-{bits}"), "hash", json!({"parameterSetIdentifier": bits}))
+    }
+
+    fn hmac(&mut self, bits: &str) -> String {
+        let hash = self.hash(bits);
+        let r = self.add(&format!("HMAC-SHA-{bits}"), "mac", json!({"parameterSetIdentifier": bits}));
+        self.1.insert(r.clone(), hash);
+        r
+    }
+
+    /// 暗号スイートの名前 → 共通鍵暗号・ハッシュ・鍵の導出。知らない形なら失敗する。
+    /// 鍵の導出は TLS 1.3 が HKDF、1.2 が PRF で、どちらもスイートのハッシュの HMAC を使う
+    fn suite(&mut self, version: &str, suite: &str) -> Result<Vec<String>> {
         let bulk = if suite.contains("AES_256_GCM") {
             self.add("AES-256-GCM", "ae", json!({"parameterSetIdentifier": "256", "mode": "gcm"}))
         } else if suite.contains("AES_128_GCM") {
@@ -120,12 +133,21 @@ impl Algos {
         } else {
             bail!("知らない暗号スイート: {suite}");
         };
-        let hash = match suite.rsplit('_').next() {
-            Some("SHA256") => self.add("SHA-256", "hash", json!({"parameterSetIdentifier": "256"})),
-            Some("SHA384") => self.add("SHA-384", "hash", json!({"parameterSetIdentifier": "384"})),
+        let bits = match suite.rsplit('_').next() {
+            Some("SHA256") => "256",
+            Some("SHA384") => "384",
             _ => bail!("知らない暗号スイート: {suite}"),
         };
-        Ok(vec![bulk, hash])
+        let kdf = match version {
+            "1.2" => "TLS12-PRF",
+            "1.3" => "HKDF",
+            _ => bail!("鍵の導出を決めていない TLS の版: {version}"),
+        };
+        let hash = self.hash(bits);
+        let hmac = self.hmac(bits);
+        let kdf = self.add(&format!("{kdf}-SHA-{bits}"), "kdf", json!({"parameterSetIdentifier": bits}));
+        self.1.insert(kdf.clone(), hmac.clone());
+        Ok(vec![bulk, hash, hmac, kdf])
     }
 
     fn kx(&mut self, group: &str) -> Result<String> {
@@ -151,7 +173,20 @@ impl Algos {
         } else {
             bail!("知らない署名方式: {scheme}");
         };
-        Ok(self.add(scheme, "signature", extra))
+        // ML-DSA は決まったハッシュを外から組み合わせない (中の SHAKE は載せない。ADR 0015)
+        let bits = match scheme.rsplit('_').next() {
+            _ if scheme.starts_with("ML_DSA") => None,
+            Some("SHA256") => Some("256"),
+            Some("SHA384") => Some("384"),
+            Some("SHA512" | "ED25519") => Some("512"),
+            _ => bail!("署名方式のハッシュが分からない: {scheme}"),
+        };
+        let r = self.add(scheme, "signature", extra);
+        if let Some(bits) = bits {
+            let hash = self.hash(bits);
+            self.1.insert(r.clone(), hash);
+        }
+        Ok(r)
     }
 }
 
@@ -179,7 +214,7 @@ pub fn build(tree: &str) -> Result<Value> {
         let mut suites = vec![];
         for s in provider.cipher_suites.iter().filter(|s| s.version().version == v.version) {
             let name = format!("{:?}", s.suite()).replacen("TLS13_", "TLS_", 1);
-            suites.push(json!({"name": name, "algorithms": algos.suite(&name)?}));
+            suites.push(json!({"name": name, "algorithms": algos.suite(version, &name)?}));
         }
         ensure!(!suites.is_empty(), "TLS {version} の暗号スイートがない");
         // ML-DSA の署名は TLS 1.3 だけで使える
@@ -196,8 +231,8 @@ pub fn build(tree: &str) -> Result<Value> {
                 "type": "tls", "version": version, "cipherSuites": suites, "cryptoRefArray": refs}},
         }));
     }
-    let sha256 = algos.add("SHA-256", "hash", json!({"parameterSetIdentifier": "256"}));
-    let hmac = algos.add("HMAC-SHA-256", "mac", json!({"parameterSetIdentifier": "256"}));
+    let sha256 = algos.hash("256");
+    let hmac = algos.hmac("256");
 
     let mut comps = vec![];
     let mut deps = vec![];
@@ -211,7 +246,7 @@ pub fn build(tree: &str) -> Result<Value> {
                               "description": role}));
             let provides = match *name {
                 "rustls" => json!(tls),
-                "aws-lc-rs" | "aws-lc-sys" => json!(all.iter().filter(|a| **a != hmac).collect::<Vec<_>>()),
+                "aws-lc-rs" | "aws-lc-sys" => json!(all),
                 "rustls-webpki" => json!(sigs),
                 "sha2" => json!([sha256]),
                 "hmac" => json!([hmac]),
@@ -229,6 +264,7 @@ pub fn build(tree: &str) -> Result<Value> {
     }));
     libs.push("external/openssl".into());
     deps.push(json!({"ref": "cbomops", "dependsOn": libs}));
+    deps.extend(algos.1.iter().map(|(r, on)| json!({"ref": r, "dependsOn": [on]})));
     comps.extend(protocols);
     comps.extend(algos.0.into_values());
 

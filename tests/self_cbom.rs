@@ -37,6 +37,42 @@ fn lists_tls_and_every_reference_resolves() {
 }
 
 #[test]
+fn lists_key_derivation_and_signature_hashes() {
+    let b = model::build(TREE).unwrap();
+    let comps = b["components"].as_array().unwrap();
+    let find = |r: &str| comps.iter().find(|c| c["bom-ref"] == r).unwrap_or_else(|| panic!("{r} がない"));
+    let primitive = |n: &str| {
+        find(&format!("crypto/algorithm/{n}"))["cryptoProperties"]["algorithmProperties"]["primitive"].clone()
+    };
+    for (n, p) in [
+        ("HKDF-SHA-256", "kdf"),
+        ("HKDF-SHA-384", "kdf"),
+        ("TLS12-PRF-SHA-256", "kdf"),
+        ("TLS12-PRF-SHA-384", "kdf"),
+        ("HMAC-SHA-256", "mac"),
+        ("HMAC-SHA-384", "mac"),
+        ("SHA-512", "hash"),
+    ] {
+        assert_eq!(primitive(n), p, "{n}");
+    }
+    // 鍵の導出は TLS の版で違う
+    assert!(!find("crypto/protocol/tls-1.2").to_string().contains("HKDF"));
+    assert!(!find("crypto/protocol/tls-1.3").to_string().contains("TLS12-PRF"));
+
+    let deps = b["dependencies"].as_array().unwrap();
+    let dep = |r: &str| deps.iter().find(|d| d["ref"] == r).unwrap_or_else(|| panic!("{r} の依存がない"));
+    for s in ["RSA_PSS_SHA512", "ECDSA_NISTP521_SHA512", "ED25519"] {
+        let d = dep(&format!("crypto/algorithm/{s}"));
+        assert_eq!(d["dependsOn"], serde_json::json!(["crypto/algorithm/SHA-512"]), "{s}");
+    }
+    // TLS の HMAC は hmac クレートではなく AWS-LC が実装する
+    let lc = dep("pkg:cargo/aws-lc-rs@1.0.0").to_string();
+    for n in ["HKDF-SHA-384", "HMAC-SHA-256", "HMAC-SHA-384", "SHA-512"] {
+        assert!(lc.contains(&format!("crypto/algorithm/{n}\"")), "{n}");
+    }
+}
+
+#[test]
 fn unclassified_or_missing_crypto_crate_is_error() {
     for name in ["ring", "aes-gcm", "native-tls", "ed25519-dalek"] {
         let e = model::build(&format!("{TREE}{name} v1.0.0\n")).unwrap_err().to_string();
