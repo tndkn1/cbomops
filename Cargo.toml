@@ -1,6 +1,6 @@
 [package]
 name = "cbomops"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "Apache-2.0"
 description = "ホストの暗号資産 (CBOM) を集め、期限切れ・弱い暗号・PQC 移行の対象を毎日 Slack に通知する"
