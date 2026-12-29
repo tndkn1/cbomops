@@ -9,7 +9,7 @@ COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 RUN cargo build --release --locked && strip target/release/cbomops
 
-FROM debian:trixie-slim@sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 # openssl: TLS の調査 (trixie は 3.5 系なので ML-KEM の鍵交換も調べられる)
 # rpm: RHEL 系ホストのパッケージ DB を読むため (dpkg-query は基本に含まれる)。tini は PID 1 用
 RUN apt-get update -qq \
