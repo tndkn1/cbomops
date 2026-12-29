@@ -3,13 +3,13 @@
 #   docker build -t cbomops .
 
 # ベースイメージは digest で固定する (タグの中身が差し替えられても気づけるように)。更新は Dependabot が出す
-FROM rust:1.99-trixie@sha256:8a4e90c7946b74626488b1446f712c0fe0ed1a596cbd3d871684bc9c5433ae07 AS build
+FROM rust:1.100-trixie@sha256:d8efef4176c256ac3b3a94cb964ce570e37906df5a818b4e8a0993a886b5932f AS build
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 RUN cargo build --release --locked && strip target/release/cbomops
 
-FROM debian:trixie-slim@sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 # openssl: TLS の調査 (trixie は 3.5 系なので ML-KEM の鍵交換も調べられる)
 # rpm: RHEL 系ホストのパッケージ DB を読むため (dpkg-query は基本に含まれる)。tini は PID 1 用
 RUN apt-get update -qq \
